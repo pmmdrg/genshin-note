@@ -123,18 +123,18 @@ export const CharacterRosterView: React.FC = () => {
         </div>
 
         {/* Element Filter Pills (Vietnamese) & C6 Toggle */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 text-xs font-semibold scrollbar-none">
+        <div className="flex items-center gap-2 overflow-x-auto py-1.5 px-0.5 text-xs font-semibold scrollbar-none">
           {/* C6 Quick Toggle Filter */}
           <button
             onClick={() => setOnlyC6(!onlyC6)}
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-all shrink-0 cursor-pointer text-xs font-bold ${
+            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl transition-all shrink-0 cursor-pointer text-xs font-bold active:scale-95 ${
               onlyC6
-                ? 'bg-gradient-to-r from-amber-400 via-rose-500 to-purple-600 text-white border border-amber-300 shadow-[0_0_14px_rgba(245,158,11,0.5)] scale-105'
+                ? 'bg-gradient-to-r from-amber-500 via-rose-500 to-purple-600 text-white border border-amber-300 shadow-md shadow-amber-500/25'
                 : 'text-amber-300/80 hover:text-amber-200 bg-amber-400/10 hover:bg-amber-400/15 border border-amber-400/25'
             }`}
             title="Lọc các nhân vật đã mở khóa Cung Mệnh 6 (C6)"
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-300 fill-current" />
+            <Sparkles className={`w-3.5 h-3.5 fill-current ${onlyC6 ? 'text-amber-200' : 'text-amber-300'}`} />
             <span>Đạt C6 ({c6Count})</span>
           </button>
 
