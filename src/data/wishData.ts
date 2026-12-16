@@ -1407,6 +1407,13 @@ export const GACHA_5STAR_WEAPONS: Gacha5StarWeapon[] = [
     "isStandard": false
   },
   {
+    "name": "Silverdawn",
+    "nameVi": "Ngày Bạc",
+    "weaponType": "bow",
+    "avatarUrl": "https://enka.network/ui/UI_EquipIcon_Bow_Ullr.png",
+    "isStandard": false
+  },
+  {
     "name": "Silvershower Heartstrings",
     "nameVi": "Màn Mưa Tơ Lòng",
     "weaponType": "bow",
@@ -1554,6 +1561,13 @@ export const GACHA_5STAR_WEAPONS: Gacha5StarWeapon[] = [
     "isStandard": false
   },
   {
+    "name": "Torrents of Spring",
+    "nameVi": "Thủy Triều Mùa Xuân",
+    "weaponType": "claymore",
+    "avatarUrl": "https://enka.network/ui/UI_EquipIcon_Claymore_Anchor.png",
+    "isStandard": false
+  },
+  {
     "name": "Tulaytullah's Remembrance",
     "nameVi": "Hồi Ức Tulaytullah",
     "weaponType": "catalyst",
@@ -1643,6 +1657,8 @@ export const WISH_SEARCH_ALIASES: Record<string, string[]> = {
   'beacon of the reed sea': ['hai dang bo bien lau', 'hai dang bo bien say', 'tran dehya'],
   'redhorn stonethresher': ['xich giac', 'xich giac pha thach dao', 'tran itto'],
   'starsealed edict': ['sac lenh tinh tu', 'tran mitya'],
+  silverdawn: ['ngay bac', 'tran anastasya', 'tran tsaritsa', 'tran bang than'],
+  'torrents of spring': ['thuy trieu mua xuan', 'tran danica'],
 };
 
 const NON_GACHA_5STAR_IDS = new Set([
@@ -1698,11 +1714,28 @@ function inferWeaponType(typeName?: string): Gacha5StarCharacter['weaponType'] {
   return 'sword';
 }
 
+export function isStandard5StarCharacter(name: string, nameVi?: string): boolean {
+  return (
+    STANDARD_CHAR_KEY_SET.has(normalizeWishSearchKey(name)) ||
+    (!!nameVi && STANDARD_CHAR_KEY_SET.has(normalizeWishSearchKey(nameVi)))
+  );
+}
+
+export function isStandard5StarWeapon(name: string, nameVi?: string): boolean {
+  return (
+    STANDARD_WEAPON_KEY_SET.has(normalizeWishSearchKey(name)) ||
+    (!!nameVi && STANDARD_WEAPON_KEY_SET.has(normalizeWishSearchKey(nameVi)))
+  );
+}
+
 /**
- * Tự động gộp nhân vật 5★ mới đồng bộ từ HoYoLAB (trong Danh Sách Nhân Vật)
- * vào danh sách chọn 5★ của Cầu Nguyện để luôn có nhân vật mới ngay cả trước khi cập nhật dữ liệu tĩnh.
+ * Tự động gộp nhân vật 5★ mới từ dữ liệu trực tuyến (Yatta API) và HoYoLAB (Danh Sách Nhân Vật)
+ * vào danh sách chọn 5★ của Cầu Nguyện để luôn có nhân vật mới cho mọi phiên bản.
  */
-export function getMergedGacha5StarCharacters(syncedCharacters: UserCharacter[]): Gacha5StarCharacter[] {
+export function getMergedGacha5StarCharacters(
+  syncedCharacters: UserCharacter[],
+  dynamicCharacters: Gacha5StarCharacter[] = []
+): Gacha5StarCharacter[] {
   const seenKeys = new Set<string>();
   for (const c of GACHA_5STAR_CHARACTERS) {
     seenKeys.add(normalizeWishSearchKey(c.name));
@@ -1715,7 +1748,35 @@ export function getMergedGacha5StarCharacters(syncedCharacters: UserCharacter[])
     }
   }
 
-  const syncedAdditions: Gacha5StarCharacter[] = [];
+  const additions: Gacha5StarCharacter[] = [];
+
+  // 1. Live online 5★ catalog items (new patches)
+  for (const dyn of dynamicCharacters) {
+    const nameKey = normalizeWishSearchKey(dyn.name);
+    const nameViKey = normalizeWishSearchKey(dyn.nameVi);
+    const assetKey = extractAssetKey(dyn.avatarUrl);
+    if (!nameKey && !nameViKey) continue;
+    if (
+      NON_GACHA_5STAR_NAMES.has(nameKey) ||
+      NON_GACHA_5STAR_NAMES.has(nameViKey) ||
+      (nameKey && seenKeys.has(nameKey)) ||
+      (nameViKey && seenKeys.has(nameViKey)) ||
+      (assetKey && seenKeys.has(assetKey))
+    ) {
+      continue;
+    }
+
+    if (nameKey) seenKeys.add(nameKey);
+    if (nameViKey) seenKeys.add(nameViKey);
+    if (assetKey) seenKeys.add(assetKey);
+    additions.push({
+      ...dyn,
+      rarity: 5,
+      isStandard: dyn.isStandard || isStandard5StarCharacter(dyn.name, dyn.nameVi),
+    });
+  }
+
+  // 2. Live HoYoLAB synced 5★ characters
   for (const char of syncedCharacters) {
     if (char.rarity !== 5 || isNonGacha5StarCharacter(char)) continue;
 
@@ -1739,26 +1800,30 @@ export function getMergedGacha5StarCharacters(syncedCharacters: UserCharacter[])
     const displayName = (char.name || char.nameVi).trim();
     const displayNameVi = (char.nameVi || char.name).trim();
 
-    syncedAdditions.push({
+    additions.push({
       name: displayName,
       nameVi: displayNameVi,
       element: char.element || 'pyro',
       rarity: 5,
       weaponType: inferWeaponType(char.weapon?.typeName),
       avatarUrl: char.icon || char.image || '',
-      isStandard: STANDARD_CHAR_KEY_SET.has(nameKey) || STANDARD_CHAR_KEY_SET.has(nameViKey),
+      isStandard: isStandard5StarCharacter(displayName, displayNameVi),
     });
   }
 
-  return syncedAdditions.length > 0
-    ? [...syncedAdditions, ...GACHA_5STAR_CHARACTERS]
+  return additions.length > 0
+    ? [...additions, ...GACHA_5STAR_CHARACTERS]
     : GACHA_5STAR_CHARACTERS;
 }
 
 /**
- * Tự động gộp vũ khí 5★ mới từ các nhân vật đã đồng bộ HoYoLAB vào danh sách Cầu Nguyện Vũ Khí.
+ * Tự động gộp vũ khí 5★ mới từ dữ liệu trực tuyến (Yatta API) và các nhân vật đã đồng bộ HoYoLAB
+ * vào danh sách Cầu Nguyện Vũ Khí & Sử Ký.
  */
-export function getMergedGacha5StarWeapons(syncedCharacters: UserCharacter[]): Gacha5StarWeapon[] {
+export function getMergedGacha5StarWeapons(
+  syncedCharacters: UserCharacter[],
+  dynamicWeapons: Gacha5StarWeapon[] = []
+): Gacha5StarWeapon[] {
   const seenKeys = new Set<string>();
   for (const w of GACHA_5STAR_WEAPONS) {
     seenKeys.add(normalizeWishSearchKey(w.name));
@@ -1771,7 +1836,33 @@ export function getMergedGacha5StarWeapons(syncedCharacters: UserCharacter[]): G
     }
   }
 
-  const syncedAdditions: Gacha5StarWeapon[] = [];
+  const additions: Gacha5StarWeapon[] = [];
+
+  // 1. Live online 5★ weapons catalog (new patches)
+  for (const dyn of dynamicWeapons) {
+    const nameKey = normalizeWishSearchKey(dyn.name);
+    const nameViKey = normalizeWishSearchKey(dyn.nameVi);
+    const assetKey = extractAssetKey(dyn.avatarUrl);
+    if (!nameKey && !nameViKey) continue;
+    if (
+      (nameKey && seenKeys.has(nameKey)) ||
+      (nameViKey && seenKeys.has(nameViKey)) ||
+      (assetKey && seenKeys.has(assetKey))
+    ) {
+      continue;
+    }
+
+    if (nameKey) seenKeys.add(nameKey);
+    if (nameViKey) seenKeys.add(nameViKey);
+    if (assetKey) seenKeys.add(assetKey);
+    additions.push({
+      ...dyn,
+      rarity: 5,
+      isStandard: dyn.isStandard || isStandard5StarWeapon(dyn.name, dyn.nameVi),
+    });
+  }
+
+  // 2. Live HoYoLAB equipped 5★ weapons
   for (const char of syncedCharacters) {
     const wep = char.weapon;
     if (!wep || wep.rarity !== 5 || !wep.name || wep.name === 'Vũ Khí Trang Bị' || !wep.icon) continue;
@@ -1786,17 +1877,17 @@ export function getMergedGacha5StarWeapons(syncedCharacters: UserCharacter[]): G
     if (assetKey) seenKeys.add(assetKey);
 
     const trimmedName = wep.name.trim();
-    syncedAdditions.push({
+    additions.push({
       name: trimmedName,
       nameVi: trimmedName,
       rarity: 5,
       weaponType: inferWeaponType(wep.typeName),
       avatarUrl: wep.icon,
-      isStandard: STANDARD_WEAPON_KEY_SET.has(nameKey),
+      isStandard: isStandard5StarWeapon(trimmedName),
     });
   }
 
-  return syncedAdditions.length > 0
-    ? [...syncedAdditions, ...GACHA_5STAR_WEAPONS]
+  return additions.length > 0
+    ? [...additions, ...GACHA_5STAR_WEAPONS]
     : GACHA_5STAR_WEAPONS;
 }

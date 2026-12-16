@@ -32,7 +32,7 @@ Tài liệu này tổng hợp toàn bộ các quy tắc nghiệp vụ, công th�
 
 - **Chỉ theo dõi vật phẩm 5★**:
   - **Tuyệt đối không đưa 4★** (nhân vật 4★ hoặc vũ khí 4★) vào cơ sở dữ liệu hay giao diện thống kê nổ vàng.
-  - **Tự động đồng bộ vật phẩm 5★ mới từ HoYoLAB**: Hộp thoại Thêm Lần Nổ (`AddWishModal`) tự động gộp thêm các nhân vật 5★ (loại trừ Nhà Lữ Hành & Người Mẫu không thuộc hệ thống cầu nguyện) và vũ khí 5★ đang trang bị từ `store.characters` đã đồng bộ HoYoLAB, chống trùng lặp với dữ liệu tĩnh `wishData.ts` để nhân vật mới luôn xuất hiện ngay trong ngày ra mắt phiên bản.
+  - **Tự động cập nhật danh mục 5★ cho cả 4 banner**: Hộp thoại Thêm Lần Nổ (`AddWishModal`) kết hợp 3 nguồn cho cả Banner Nhân Vật, Vũ Khí, Thường và Sử Ký: (1) dữ liệu nền `wishData.ts`, (2) tự động đồng bộ nền mỗi 6 giờ từ API dữ liệu game trực tuyến (`gi.yatta.moe`, chỉ lấy 5★ chính thức, loại bỏ beta/skin/Nhà Lữ Hành/Người Mẫu), và (3) nhân vật & vũ khí 5★ đã đồng bộ từ HoYoLAB. Chống trùng lặp tự động và có fallback icon CDN.
   - Nút "Thêm 5★" ở mỗi tab chỉ đặt 1 nút ở phần bên dưới (danh sách lịch sử), không để thừa ở phần tính pity phía trên.
 - **Quy tắc tính Tỷ Lệ Trúng / Lệch (50/50)**:
   - **Trúng rate 50/50**: Chỉ tính lần thắng 50/50 tự nhiên + lần kích hoạt **Bắt Lấy Ánh Sáng** (Capturing Radiance từ bản 5.0+).

@@ -15,6 +15,8 @@ import {
   INITIAL_WISH_HISTORY,
   normalizeWishHistoryGuarantees,
 } from '../data/wishData';
+import type { Gacha5StarCharacter, Gacha5StarWeapon } from '../data/wishData';
+import { fetchLiveWishCatalogDelta } from '../utils/wishCatalogSync';
 
 interface AppState {
   // Navigation Menu
@@ -111,6 +113,11 @@ interface AppState {
   deleteWishRecord: (id: string) => void;
   clearWishHistory: (banner?: WishBannerType) => void;
   resetWishBannerData: (banner: WishBannerType) => void;
+  dynamicWishCharacters: Gacha5StarCharacter[];
+  dynamicWishWeapons: Gacha5StarWeapon[];
+  lastWishCatalogSync: number | null;
+  wishCatalogSyncLoading: boolean;
+  syncWishCatalog: (force?: boolean) => Promise<void>;
 
   // Version Schedule (Lịch Hoạt Động & Phiên Bản)
   versionScheduleSettings: VersionScheduleSettings;
@@ -1230,6 +1237,39 @@ export const useStore = create<AppState>()(
           wishHistory: (state.wishHistory || []).filter((r) => r.bannerType !== banner),
         })),
 
+      dynamicWishCharacters: [],
+      dynamicWishWeapons: [],
+      lastWishCatalogSync: null,
+      wishCatalogSyncLoading: false,
+      syncWishCatalog: async (force = false) => {
+        const state = get();
+        if (state.wishCatalogSyncLoading) return;
+        const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+        if (
+          !force &&
+          state.lastWishCatalogSync &&
+          Date.now() - state.lastWishCatalogSync < SIX_HOURS_MS
+        ) {
+          return;
+        }
+        set({ wishCatalogSyncLoading: true });
+        try {
+          const delta = await fetchLiveWishCatalogDelta();
+          if (delta) {
+            set({
+              dynamicWishCharacters: delta.characters,
+              dynamicWishWeapons: delta.weapons,
+              lastWishCatalogSync: Date.now(),
+              wishCatalogSyncLoading: false,
+            });
+          } else {
+            set({ wishCatalogSyncLoading: false });
+          }
+        } catch {
+          set({ wishCatalogSyncLoading: false });
+        }
+      },
+
       // Version Schedule (Lịch Hoạt Động & Phiên Bản)
       versionScheduleSettings: {
         baseDate: '2026-11-04',
@@ -1274,6 +1314,9 @@ export const useStore = create<AppState>()(
           state.wishHistory = INITIAL_WISH_HISTORY;
         }
         state.wishHistory = normalizeWishHistoryGuarantees(state.wishHistory);
+        state.dynamicWishCharacters = state.dynamicWishCharacters || [];
+        state.dynamicWishWeapons = state.dynamicWishWeapons || [];
+        state.wishCatalogSyncLoading = false;
         if (!state.versionScheduleSettings || state.versionScheduleSettings.startingVersion === '5.2') {
           state.versionScheduleSettings = {
             baseDate: '2026-11-04',

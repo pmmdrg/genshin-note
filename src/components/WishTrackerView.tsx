@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   Sparkles,
   Shield,
@@ -25,6 +25,7 @@ import {
   BANNER_NAMES,
 } from '../data/wishData';
 import { AddWishModal } from './AddWishModal';
+import { getFallbackAssetIconUrl } from '../utils/wishCatalogSync';
 
 const removeAccents = (str: string): string => {
   return str
@@ -44,7 +45,13 @@ export const WishTrackerView: React.FC = () => {
     incrementWishPity,
     deleteWishRecord,
     clearWishHistory,
+    syncWishCatalog,
   } = useStore();
+
+  // Tự động đồng bộ danh sách nhân vật & vũ khí 5★ mới cho tất cả banner (cache 6 giờ)
+  useEffect(() => {
+    syncWishCatalog();
+  }, [syncWishCatalog]);
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingWish, setEditingWish] = useState<WishRecord | null>(null);
@@ -889,6 +896,15 @@ export const WishTrackerView: React.FC = () => {
                         alt={item.nameVi}
                         loading="lazy"
                         decoding="async"
+                        onError={(e) => {
+                          const img = e.currentTarget;
+                          if (img.dataset.fallbackApplied) return;
+                          const fallback = getFallbackAssetIconUrl(item.icon);
+                          if (fallback) {
+                            img.dataset.fallbackApplied = '1';
+                            img.src = fallback;
+                          }
+                        }}
                         className="w-full h-full object-cover"
                       />
                     </div>

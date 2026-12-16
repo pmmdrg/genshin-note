@@ -15,6 +15,7 @@ import {
   getMergedGacha5StarWeapons,
   getPrecedingBannerWish,
 } from '../data/wishData';
+import { getFallbackAssetIconUrl } from '../utils/wishCatalogSync';
 
 interface AddWishModalProps {
   isOpen: boolean;
@@ -71,6 +72,15 @@ const GachaItemCard = React.memo<GachaCardProps>(
             alt={nameVi || name}
             loading="lazy"
             decoding="async"
+            onError={(e) => {
+              const img = e.currentTarget;
+              if (img.dataset.fallbackApplied) return;
+              const fallback = getFallbackAssetIconUrl(icon);
+              if (fallback) {
+                img.dataset.fallbackApplied = '1';
+                img.src = fallback;
+              }
+            }}
             className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
           />
           {showStandardBadge && isStandard && (
@@ -94,7 +104,15 @@ const GachaItemCard = React.memo<GachaCardProps>(
 GachaItemCard.displayName = 'GachaItemCard';
 
 const AddWishDialog: React.FC<DialogProps> = ({ onClose, editingWish, defaultBanner }) => {
-  const { addWishRecord, updateWishRecord, wishBannerStats, wishHistory, characters } = useStore();
+  const {
+    addWishRecord,
+    updateWishRecord,
+    wishBannerStats,
+    wishHistory,
+    characters,
+    dynamicWishCharacters,
+    dynamicWishWeapons,
+  } = useStore();
 
   const [gridRef] = useAutoAnimate<HTMLDivElement>({
     duration: 220,
@@ -151,14 +169,14 @@ const AddWishDialog: React.FC<DialogProps> = ({ onClose, editingWish, defaultBan
 
   const maxPity = bannerType === 'weapon' ? 80 : 90;
 
-  // Merge static 5-star database with live 5-star characters/weapons synced from HoYoLAB
+  // Merge static 5-star database with live online catalog (Yatta API) and HoYoLAB roster
   const mergedCharacters = useMemo(
-    () => getMergedGacha5StarCharacters(characters),
-    [characters]
+    () => getMergedGacha5StarCharacters(characters, dynamicWishCharacters),
+    [characters, dynamicWishCharacters]
   );
   const mergedWeapons = useMemo(
-    () => getMergedGacha5StarWeapons(characters),
-    [characters]
+    () => getMergedGacha5StarWeapons(characters, dynamicWishWeapons),
+    [characters, dynamicWishWeapons]
   );
 
   // Base 5-star items per banner
