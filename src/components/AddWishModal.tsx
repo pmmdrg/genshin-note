@@ -8,9 +8,11 @@ import type { WishBannerType, WishRecord } from '../types';
 import {
   STANDARD_5STAR_CHARACTERS,
   STANDARD_5STAR_WEAPONS,
-  GACHA_5STAR_CHARACTERS,
-  GACHA_5STAR_WEAPONS,
   BANNER_NAMES,
+  WISH_SEARCH_ALIASES,
+  normalizeWishSearchKey,
+  getMergedGacha5StarCharacters,
+  getMergedGacha5StarWeapons,
 } from '../data/wishData';
 
 interface AddWishModalProps {
@@ -26,54 +28,15 @@ interface DialogProps {
   defaultBanner: WishBannerType;
 }
 
-function cleanStr(s: string): string {
-  return s
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[đĐ]/g, 'd')
-    .toLowerCase()
-    .replace(/\s+/g, '');
-}
-
-const ALIASES: Record<string, string[]> = {
-  // Characters
-  tartaglia: ['childe', 'ajax', 'quan tinh'],
-  wanderer: ['scaramouche', 'ke lang thang', 'kelangthang', 'hat guy'],
-  'raiden shogun': ['ei', 'baal', 'raiden', 'loi than'],
-  zhongli: ['morax', 'rex lapis', 'nham than'],
-  venti: ['barbatos', 'phong than'],
-  nahida: ['kusanali', 'buer', 'thao than'],
-  furina: ['focalors', 'thuy than'],
-  mavuika: ['habaki', 'hoa than'],
-  'yumemizuki mizuki': ['mizuki', 'baku'],
-  aloy: ['aloy'],
-  // Weapons
-  'staff of homa': ['truong homa', 'homa', 'tran hu tao'],
-  'engulfing lightning': ['doan thao', 'doan thao tram quang', 'tran raiden'],
-  "crimson moon's semblance": ['xich nguyet liem', 'tran arlecchino'],
-  'a thousand blazing suns': ['thien nhat thieu dot', 'tran mavuika'],
-  'tome of the eternal flow': ['dong chay giam sat', 'tran neuvillette'],
-  'splendor of tranquil waters': ['anh lua tu do', 'tran furina'],
-  "nocturne's curtain call": ['chan nguy thien ngan', 'tran mizuki', 'da khuc ha man', 'nocturne'],
-  azurelight: ['am vu skirk', 'thuong dieu', 'tran skirk'],
-  'bloodsoaked ruins': ['khuc ca dem toi', 'tan tich nhuom mau'],
-  'mistsplitter reforged': ['mistsplitter', 'anh sang dem suong mu', 'tran ayaka'],
-  'aqua simulacra': ['aqua', 'nhuoc thuy', 'tran yelan'],
-  'thundering pulse': ['sam set rung dong', 'tran yoimiya'],
-  "hunter's path": ['con duong tho san', 'cung tho san', 'tran tighnari'],
-  'beacon of the reed sea': ['hai dang bo bien lau', 'tran dehya'],
-  'redhorn stonethresher': ['xich giac', 'xich giac pha thach dao', 'tran itto'],
-};
-
 function itemMatchesQuery(name: string, nameVi: string, qClean: string): boolean {
   if (!qClean) return true;
-  const nClean = cleanStr(name);
-  const viClean = cleanStr(nameVi);
+  const nClean = normalizeWishSearchKey(name);
+  const viClean = normalizeWishSearchKey(nameVi);
   if (nClean.includes(qClean) || viClean.includes(qClean)) return true;
 
   const key = name.toLowerCase();
-  const aliasList = ALIASES[key];
-  if (aliasList && aliasList.some((al) => cleanStr(al).includes(qClean))) {
+  const aliasList = WISH_SEARCH_ALIASES[key];
+  if (aliasList && aliasList.some((al) => normalizeWishSearchKey(al).includes(qClean))) {
     return true;
   }
   return false;
@@ -130,7 +93,7 @@ const GachaItemCard = React.memo<GachaCardProps>(
 GachaItemCard.displayName = 'GachaItemCard';
 
 const AddWishDialog: React.FC<DialogProps> = ({ onClose, editingWish, defaultBanner }) => {
-  const { addWishRecord, updateWishRecord, wishBannerStats, wishHistory } = useStore();
+  const { addWishRecord, updateWishRecord, wishBannerStats, wishHistory, characters } = useStore();
 
   const [gridRef] = useAutoAnimate<HTMLDivElement>({
     duration: 220,
@@ -145,7 +108,7 @@ const AddWishDialog: React.FC<DialogProps> = ({ onClose, editingWish, defaultBan
   const [selectedItemName, setSelectedItemName] = useState<string>(() => {
     if (editingWish) return editingWish.nameVi || editingWish.name;
     if (bannerType === 'weapon') {
-      return 'Trượng Homa';
+      return 'Trượng Hộ Ma';
     }
     if (bannerType === 'standard' || bannerType === 'chronicled') {
       return 'Jean';
@@ -174,39 +137,88 @@ const AddWishDialog: React.FC<DialogProps> = ({ onClose, editingWish, defaultBan
 
   const maxPity = bannerType === 'weapon' ? 80 : 90;
 
+  // Merge static 5-star database with live 5-star characters/weapons synced from HoYoLAB
+  const mergedCharacters = useMemo(
+    () => getMergedGacha5StarCharacters(characters),
+    [characters]
+  );
+  const mergedWeapons = useMemo(
+    () => getMergedGacha5StarWeapons(characters),
+    [characters]
+  );
+
   // Base 5-star items per banner
   const baseItems = useMemo(() => {
+    let items: Array<{
+      name: string;
+      nameVi: string;
+      icon: string;
+      itemType: 'character' | 'weapon';
+      isStandard: boolean;
+    }>;
+
     if (bannerType === 'character') {
-      return GACHA_5STAR_CHARACTERS.map((c) => ({
-        ...c,
+      items = mergedCharacters.map((c) => ({
+        name: c.name,
+        nameVi: c.nameVi,
         itemType: 'character' as const,
         icon: c.avatarUrl,
+        isStandard: c.isStandard,
       }));
     } else if (bannerType === 'weapon') {
-      return GACHA_5STAR_WEAPONS.map((w) => ({
-        ...w,
+      items = mergedWeapons.map((w) => ({
+        name: w.name,
+        nameVi: w.nameVi,
         itemType: 'weapon' as const,
         icon: w.avatarUrl,
+        isStandard: w.isStandard,
       }));
     } else {
       // Chronicled or Standard
-      const chars = GACHA_5STAR_CHARACTERS.map((c) => ({
-        ...c,
+      const chars = mergedCharacters.map((c) => ({
+        name: c.name,
+        nameVi: c.nameVi,
         itemType: 'character' as const,
         icon: c.avatarUrl,
+        isStandard: c.isStandard,
       }));
-      const weps = GACHA_5STAR_WEAPONS.map((w) => ({
-        ...w,
+      const weps = mergedWeapons.map((w) => ({
+        name: w.name,
+        nameVi: w.nameVi,
         itemType: 'weapon' as const,
         icon: w.avatarUrl,
+        isStandard: w.isStandard,
       }));
-      return [...chars, ...weps];
+      items = [...chars, ...weps];
     }
-  }, [bannerType]);
+
+    // Preserve currently edited item if not already in the list
+    if (
+      editingWish &&
+      !items.some(
+        (i) =>
+          normalizeWishSearchKey(i.name) === normalizeWishSearchKey(editingWish.name) ||
+          normalizeWishSearchKey(i.nameVi) === normalizeWishSearchKey(editingWish.nameVi || editingWish.name)
+      )
+    ) {
+      items = [
+        {
+          name: editingWish.name,
+          nameVi: editingWish.nameVi || editingWish.name,
+          icon: editingWish.icon,
+          itemType: editingWish.itemType,
+          isStandard: !editingWish.isRateUp && !editingWish.isCapturingRadiance,
+        },
+        ...items,
+      ];
+    }
+
+    return items;
+  }, [bannerType, mergedCharacters, mergedWeapons, editingWish]);
 
   // Filter 5-star items using debounced search
   const selectableItems = useMemo(() => {
-    const qClean = cleanStr(debouncedSearch.trim());
+    const qClean = normalizeWishSearchKey(debouncedSearch.trim());
     const isSearching = qClean.length > 0;
 
     return baseItems.filter((item) => {
@@ -221,13 +233,17 @@ const AddWishDialog: React.FC<DialogProps> = ({ onClose, editingWish, defaultBan
           item.itemType === 'character' &&
           (item.isStandard ||
             STANDARD_5STAR_CHARACTERS.some(
-              (s) => cleanStr(s) === cleanStr(item.name) || cleanStr(s) === cleanStr(item.nameVi)
+              (s) =>
+                normalizeWishSearchKey(s) === normalizeWishSearchKey(item.name) ||
+                normalizeWishSearchKey(s) === normalizeWishSearchKey(item.nameVi)
             ));
         const isStdWep =
           item.itemType === 'weapon' &&
           (item.isStandard ||
             STANDARD_5STAR_WEAPONS.some(
-              (s) => cleanStr(s) === cleanStr(item.name) || cleanStr(s) === cleanStr(item.nameVi)
+              (s) =>
+                normalizeWishSearchKey(s) === normalizeWishSearchKey(item.name) ||
+                normalizeWishSearchKey(s) === normalizeWishSearchKey(item.nameVi)
             ));
         if (!isStdChar && !isStdWep) return false;
       }
@@ -259,8 +275,8 @@ const AddWishDialog: React.FC<DialogProps> = ({ onClose, editingWish, defaultBan
         selectedItemObj.isStandard ||
         STANDARD_5STAR_CHARACTERS.some(
           (s) =>
-            cleanStr(s) === cleanStr(selectedItemObj.name) ||
-            cleanStr(s) === cleanStr(selectedItemObj.nameVi)
+            normalizeWishSearchKey(s) === normalizeWishSearchKey(selectedItemObj.name) ||
+            normalizeWishSearchKey(s) === normalizeWishSearchKey(selectedItemObj.nameVi)
         )
       );
     }
@@ -269,8 +285,8 @@ const AddWishDialog: React.FC<DialogProps> = ({ onClose, editingWish, defaultBan
         selectedItemObj.isStandard ||
         STANDARD_5STAR_WEAPONS.some(
           (s) =>
-            cleanStr(s) === cleanStr(selectedItemObj.name) ||
-            cleanStr(s) === cleanStr(selectedItemObj.nameVi)
+            normalizeWishSearchKey(s) === normalizeWishSearchKey(selectedItemObj.name) ||
+            normalizeWishSearchKey(s) === normalizeWishSearchKey(selectedItemObj.nameVi)
         )
       );
     }
@@ -397,7 +413,7 @@ const AddWishDialog: React.FC<DialogProps> = ({ onClose, editingWish, defaultBan
                     (selectedItemObj.name === item.name || selectedItemObj.nameVi === item.nameVi);
                   return (
                     <GachaItemCard
-                      key={item.name}
+                      key={`${item.itemType}-${item.name}`}
                       name={item.name}
                       nameVi={item.nameVi}
                       icon={item.icon}

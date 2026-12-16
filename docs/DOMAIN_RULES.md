@@ -32,6 +32,7 @@ Tài liệu này tổng hợp toàn bộ các quy tắc nghiệp vụ, công th�
 
 - **Chỉ theo dõi vật phẩm 5★**:
   - **Tuyệt đối không đưa 4★** (nhân vật 4★ hoặc vũ khí 4★) vào cơ sở dữ liệu hay giao diện thống kê nổ vàng.
+  - **Tự động đồng bộ vật phẩm 5★ mới từ HoYoLAB**: Hộp thoại Thêm Lần Nổ (`AddWishModal`) tự động gộp thêm các nhân vật 5★ (loại trừ Nhà Lữ Hành & Người Mẫu không thuộc hệ thống cầu nguyện) và vũ khí 5★ đang trang bị từ `store.characters` đã đồng bộ HoYoLAB, chống trùng lặp với dữ liệu tĩnh `wishData.ts` để nhân vật mới luôn xuất hiện ngay trong ngày ra mắt phiên bản.
   - Nút "Thêm 5★" ở mỗi tab chỉ đặt 1 nút ở phần bên dưới (danh sách lịch sử), không để thừa ở phần tính pity phía trên.
 - **Quy tắc tính Tỷ Lệ Trúng / Lệch (50/50)**:
   - **Trúng rate 50/50**: Chỉ tính lần thắng 50/50 tự nhiên + lần kích hoạt **Bắt Lấy Ánh Sáng** (Capturing Radiance từ bản 5.0+).

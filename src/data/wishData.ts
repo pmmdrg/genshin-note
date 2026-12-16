@@ -1,4 +1,4 @@
-import type { WishBannerType, WishBannerStats, WishRecord } from '../types';
+import type { WishBannerType, WishBannerStats, WishRecord, UserCharacter } from '../types';
 
 export const BANNER_NAMES: Record<WishBannerType, string> = {
   character: 'Nhân Vật',
@@ -55,6 +55,15 @@ export const GACHA_5STAR_CHARACTERS: Gacha5StarCharacter[] = [
     "rarity": 5,
     "weaponType": "bow",
     "avatarUrl": "https://enka.network/ui/UI_AvatarIcon_Aloy.png",
+    "isStandard": false
+  },
+  {
+    "name": "Anastasya",
+    "nameVi": "Anastasya",
+    "element": "cryo",
+    "rarity": 5,
+    "weaponType": "bow",
+    "avatarUrl": "https://enka.network/ui/UI_AvatarIcon_Anastasya.png",
     "isStandard": false
   },
   {
@@ -136,6 +145,15 @@ export const GACHA_5STAR_CHARACTERS: Gacha5StarCharacter[] = [
     "rarity": 5,
     "weaponType": "polearm",
     "avatarUrl": "https://enka.network/ui/UI_AvatarIcon_Cyno.png",
+    "isStandard": false
+  },
+  {
+    "name": "Danica",
+    "nameVi": "Danica",
+    "element": "electro",
+    "rarity": 5,
+    "weaponType": "claymore",
+    "avatarUrl": "https://enka.network/ui/UI_AvatarIcon_Danica.png",
     "isStandard": false
   },
   {
@@ -352,6 +370,15 @@ export const GACHA_5STAR_CHARACTERS: Gacha5StarCharacter[] = [
     "rarity": 5,
     "weaponType": "claymore",
     "avatarUrl": "https://enka.network/ui/UI_AvatarIcon_Mavuika.png",
+    "isStandard": false
+  },
+  {
+    "name": "Mitya",
+    "nameVi": "Mitya",
+    "element": "electro",
+    "rarity": 5,
+    "weaponType": "catalyst",
+    "avatarUrl": "https://enka.network/ui/UI_AvatarIcon_Mitya.png",
     "isStandard": false
   },
   {
@@ -1407,6 +1434,13 @@ export const GACHA_5STAR_WEAPONS: Gacha5StarWeapon[] = [
     "isStandard": false
   },
   {
+    "name": "Starsealed Edict",
+    "nameVi": "Sắc Lệnh Tinh Tú",
+    "weaponType": "catalyst",
+    "avatarUrl": "https://enka.network/ui/UI_EquipIcon_Catalyst_Chernaya.png",
+    "isStandard": false
+  },
+  {
     "name": "Summit Shaper",
     "nameVi": "Kiếm Chước Phong",
     "weaponType": "sword",
@@ -1520,6 +1554,199 @@ export const GACHA_5STAR_WEAPONS: Gacha5StarWeapon[] = [
   }
 ];
 
-// 5-Star only aliases
-export const GACHA_ALL_CHARACTERS = GACHA_5STAR_CHARACTERS;
-export const GACHA_ALL_WEAPONS = GACHA_5STAR_WEAPONS;
+export function normalizeWishSearchKey(value: string): string {
+  return (value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+export const WISH_SEARCH_ALIASES: Record<string, string[]> = {
+  // Characters
+  anastasya: ['tsaritsa', 'bang than'],
+  tartaglia: ['childe', 'ajax', 'quan tinh'],
+  wanderer: ['scaramouche', 'ke lang thang', 'kelangthang', 'hat guy'],
+  'raiden shogun': ['ei', 'baal', 'raiden', 'loi than'],
+  zhongli: ['morax', 'rex lapis', 'nham than'],
+  venti: ['barbatos', 'phong than'],
+  nahida: ['kusanali', 'buer', 'thao than'],
+  furina: ['focalors', 'thuy than'],
+  mavuika: ['habaki', 'hoa than'],
+  'yumemizuki mizuki': ['mizuki', 'baku'],
+  aloy: ['aloy'],
+  // Weapons
+  'staff of homa': ['truong homa', 'homa', 'tran hu tao'],
+  'engulfing lightning': ['doan thao', 'doan thao tram quang', 'tran raiden'],
+  "crimson moon's semblance": ['xich nguyet liem', 'tran arlecchino'],
+  'a thousand blazing suns': ['thien nhat thieu dot', 'tran mavuika'],
+  'tome of the eternal flow': ['dong chay giam sat', 'tran neuvillette'],
+  'splendor of tranquil waters': ['anh lua tu do', 'sac nuoc tinh lang', 'tran furina'],
+  "nocturne's curtain call": ['chan nguy thien ngan', 'tran mizuki', 'da khuc ha man', 'nocturne'],
+  azurelight: ['am vu skirk', 'thuong dieu', 'tran skirk'],
+  'bloodsoaked ruins': ['khuc ca dem toi', 'tan tich nhuom mau'],
+  'mistsplitter reforged': ['mistsplitter', 'anh sang dem suong mu', 'anh sang khoi suong', 'tran ayaka'],
+  'aqua simulacra': ['aqua', 'nhuoc thuy', 'tran yelan'],
+  'thundering pulse': ['sam set rung dong', 'tran yoimiya'],
+  "hunter's path": ['con duong tho san', 'cung tho san', 'cung lua tho san', 'tran tighnari'],
+  'beacon of the reed sea': ['hai dang bo bien lau', 'hai dang bo bien say', 'tran dehya'],
+  'redhorn stonethresher': ['xich giac', 'xich giac pha thach dao', 'tran itto'],
+  'starsealed edict': ['sac lenh tinh tu', 'tran mitya'],
+};
+
+const NON_GACHA_5STAR_IDS = new Set([
+  'char-hoyo-10000005', // Aether (Traveler Male)
+  'char-hoyo-10000007', // Lumine (Traveler Female)
+  'char-hoyo-10000117', // Manekin
+  'char-hoyo-10000118', // Manekina
+]);
+
+const NON_GACHA_5STAR_NAMES = new Set([
+  'aether',
+  'lumine',
+  'traveler',
+  'nhaluhanh',
+  'lukhach',
+  'manekin',
+  'manekina',
+  'nguoimaunam',
+  'nguoimaunu',
+]);
+
+const STANDARD_CHAR_KEY_SET = new Set(STANDARD_5STAR_CHARACTERS.map(normalizeWishSearchKey));
+const STANDARD_WEAPON_KEY_SET = new Set(STANDARD_5STAR_WEAPONS.map(normalizeWishSearchKey));
+
+function extractAssetKey(url?: string): string {
+  if (!url) return '';
+  const match = url.match(/(UI_(?:AvatarIcon|EquipIcon)_[A-Za-z0-9_]+)/i);
+  return match ? match[1].toLowerCase() : '';
+}
+
+function isNonGacha5StarCharacter(char: UserCharacter): boolean {
+  if (NON_GACHA_5STAR_IDS.has(char.id)) return true;
+  const icon = char.icon || '';
+  if (
+    icon.includes('PlayerBoy') ||
+    icon.includes('PlayerGirl') ||
+    icon.includes('MannequinBoy') ||
+    icon.includes('MannequinGirl')
+  ) {
+    return true;
+  }
+  const nameKey = normalizeWishSearchKey(char.name);
+  const nameViKey = normalizeWishSearchKey(char.nameVi);
+  return NON_GACHA_5STAR_NAMES.has(nameKey) || NON_GACHA_5STAR_NAMES.has(nameViKey);
+}
+
+function inferWeaponType(typeName?: string): Gacha5StarCharacter['weaponType'] {
+  const key = normalizeWishSearchKey(typeName || '');
+  if (key.includes('claymore') || key.includes('trongkiem') || key.includes('daikiem')) return 'claymore';
+  if (key.includes('pole') || key.includes('candai') || key.includes('thuong')) return 'polearm';
+  if (key.includes('bow') || key.includes('cung')) return 'bow';
+  if (key.includes('catalyst') || key.includes('phapkhi')) return 'catalyst';
+  return 'sword';
+}
+
+/**
+ * Tự động gộp nhân vật 5★ mới đồng bộ từ HoYoLAB (trong Danh Sách Nhân Vật)
+ * vào danh sách chọn 5★ của Cầu Nguyện để luôn có nhân vật mới ngay cả trước khi cập nhật dữ liệu tĩnh.
+ */
+export function getMergedGacha5StarCharacters(syncedCharacters: UserCharacter[]): Gacha5StarCharacter[] {
+  const seenKeys = new Set<string>();
+  for (const c of GACHA_5STAR_CHARACTERS) {
+    seenKeys.add(normalizeWishSearchKey(c.name));
+    seenKeys.add(normalizeWishSearchKey(c.nameVi));
+    const assetKey = extractAssetKey(c.avatarUrl);
+    if (assetKey) seenKeys.add(assetKey);
+    const aliases = WISH_SEARCH_ALIASES[c.name.toLowerCase()];
+    if (aliases) {
+      for (const al of aliases) seenKeys.add(normalizeWishSearchKey(al));
+    }
+  }
+
+  const syncedAdditions: Gacha5StarCharacter[] = [];
+  for (const char of syncedCharacters) {
+    if (char.rarity !== 5 || isNonGacha5StarCharacter(char)) continue;
+
+    const nameKey = normalizeWishSearchKey(char.name);
+    const nameViKey = normalizeWishSearchKey(char.nameVi);
+    const assetKey = extractAssetKey(char.icon);
+
+    if (!nameKey && !nameViKey) continue;
+    if (
+      (nameKey && seenKeys.has(nameKey)) ||
+      (nameViKey && seenKeys.has(nameViKey)) ||
+      (assetKey && seenKeys.has(assetKey))
+    ) {
+      continue;
+    }
+
+    if (nameKey) seenKeys.add(nameKey);
+    if (nameViKey) seenKeys.add(nameViKey);
+    if (assetKey) seenKeys.add(assetKey);
+
+    const displayName = (char.name || char.nameVi).trim();
+    const displayNameVi = (char.nameVi || char.name).trim();
+
+    syncedAdditions.push({
+      name: displayName,
+      nameVi: displayNameVi,
+      element: char.element || 'pyro',
+      rarity: 5,
+      weaponType: inferWeaponType(char.weapon?.typeName),
+      avatarUrl: char.icon || char.image || '',
+      isStandard: STANDARD_CHAR_KEY_SET.has(nameKey) || STANDARD_CHAR_KEY_SET.has(nameViKey),
+    });
+  }
+
+  return syncedAdditions.length > 0
+    ? [...syncedAdditions, ...GACHA_5STAR_CHARACTERS]
+    : GACHA_5STAR_CHARACTERS;
+}
+
+/**
+ * Tự động gộp vũ khí 5★ mới từ các nhân vật đã đồng bộ HoYoLAB vào danh sách Cầu Nguyện Vũ Khí.
+ */
+export function getMergedGacha5StarWeapons(syncedCharacters: UserCharacter[]): Gacha5StarWeapon[] {
+  const seenKeys = new Set<string>();
+  for (const w of GACHA_5STAR_WEAPONS) {
+    seenKeys.add(normalizeWishSearchKey(w.name));
+    seenKeys.add(normalizeWishSearchKey(w.nameVi));
+    const assetKey = extractAssetKey(w.avatarUrl);
+    if (assetKey) seenKeys.add(assetKey);
+    const aliases = WISH_SEARCH_ALIASES[w.name.toLowerCase()];
+    if (aliases) {
+      for (const al of aliases) seenKeys.add(normalizeWishSearchKey(al));
+    }
+  }
+
+  const syncedAdditions: Gacha5StarWeapon[] = [];
+  for (const char of syncedCharacters) {
+    const wep = char.weapon;
+    if (!wep || wep.rarity !== 5 || !wep.name || wep.name === 'Vũ Khí Trang Bị' || !wep.icon) continue;
+    if (wep.icon.includes('UI_EquipIcon_Sword_Pleroma')) continue;
+
+    const nameKey = normalizeWishSearchKey(wep.name);
+    const assetKey = extractAssetKey(wep.icon);
+    if (!nameKey) continue;
+    if (seenKeys.has(nameKey) || (assetKey && seenKeys.has(assetKey))) continue;
+
+    seenKeys.add(nameKey);
+    if (assetKey) seenKeys.add(assetKey);
+
+    const trimmedName = wep.name.trim();
+    syncedAdditions.push({
+      name: trimmedName,
+      nameVi: trimmedName,
+      rarity: 5,
+      weaponType: inferWeaponType(wep.typeName),
+      avatarUrl: wep.icon,
+      isStandard: STANDARD_WEAPON_KEY_SET.has(nameKey),
+    });
+  }
+
+  return syncedAdditions.length > 0
+    ? [...syncedAdditions, ...GACHA_5STAR_WEAPONS]
+    : GACHA_5STAR_WEAPONS;
+}
