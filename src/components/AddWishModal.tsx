@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Sparkles, CheckCircle2, XCircle, Search } from 'lucide-react';
+import { X, Sparkles, CheckCircle2, XCircle, Search, Shield } from 'lucide-react';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { useStore } from '../store/useStore';
 import { useDebounce } from '../hooks/useDebounce';
@@ -13,6 +13,7 @@ import {
   normalizeWishSearchKey,
   getMergedGacha5StarCharacters,
   getMergedGacha5StarWeapons,
+  getPrecedingBannerWish,
 } from '../data/wishData';
 
 interface AddWishModalProps {
@@ -119,6 +120,19 @@ const AddWishDialog: React.FC<DialogProps> = ({ onClose, editingWish, defaultBan
   const [isCapturingRadiance, setIsCapturingRadiance] = useState<boolean>(() => {
     return !!editingWish?.isCapturingRadiance;
   });
+
+  // Only used when there is no preceding 5★ record on this banner (oldest pull in history)
+  const [isInitialGuaranteed, setIsInitialGuaranteed] = useState<boolean>(() => {
+    return editingWish
+      ? Boolean(editingWish.isGuaranteed)
+      : !!wishBannerStats[bannerType]?.isGuaranteed;
+  });
+
+  // Preceding 5★ chronologically on the same banner (handles edit vs add direction accurately)
+  const prevBannerRecord = useMemo(
+    () => getPrecedingBannerWish(wishHistory, bannerType, editingWish?.id),
+    [wishHistory, bannerType, editingWish]
+  );
 
   // For chronicled banner only
   const [chronicledRateUp, setChronicledRateUp] = useState<boolean>(() => {
@@ -293,6 +307,11 @@ const AddWishDialog: React.FC<DialogProps> = ({ onClose, editingWish, defaultBan
     return false;
   }, [selectedItemObj, bannerType]);
 
+  const effectiveGuaranteed = useMemo(() => {
+    if (bannerType === 'standard' || isCapturingRadiance) return false;
+    return prevBannerRecord ? !prevBannerRecord.isRateUp : isInitialGuaranteed;
+  }, [bannerType, isCapturingRadiance, prevBannerRecord, isInitialGuaranteed]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedItemObj) return;
@@ -307,13 +326,10 @@ const AddWishDialog: React.FC<DialogProps> = ({ onClose, editingWish, defaultBan
       isRateUp = true;
     }
 
-    // Determine guarantee automatically based on previous 5★ in history
-    const prevBannerRecord = wishHistory.find(
-      (r) => r.bannerType === bannerType && r.rarity === 5 && r.id !== editingWish?.id
-    );
-    const wasGuaranteed = prevBannerRecord
-      ? !prevBannerRecord.isRateUp
-      : !!wishBannerStats[bannerType]?.isGuaranteed;
+    const wasGuaranteed =
+      bannerType !== 'standard' && isRateUp && !isCapturingRadiance
+        ? effectiveGuaranteed
+        : false;
 
     const recordData: Omit<WishRecord, 'id'> = {
       name: selectedItemObj.name,
@@ -458,6 +474,11 @@ const AddWishDialog: React.FC<DialogProps> = ({ onClose, editingWish, defaultBan
                         <XCircle className="w-3.5 h-3.5" />
                         <span>Lệch Rate (Nhân vật thường) → Lần sau BẢO HIỂM</span>
                       </span>
+                    ) : effectiveGuaranteed ? (
+                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 flex items-center gap-1">
+                        <Shield className="w-3.5 h-3.5" />
+                        <span>Bảo Hiểm</span>
+                      </span>
                     ) : (
                       <span className="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
                         <CheckCircle2 className="w-3.5 h-3.5" />
@@ -466,38 +487,81 @@ const AddWishDialog: React.FC<DialogProps> = ({ onClose, editingWish, defaultBan
                     )}
                   </div>
 
-                  {/* Bắt Lấy Ánh Sáng switch */}
+                  {/* Action toggles for non-standard 5★ */}
                   {!isSelectedStandard && (
-                    <button
-                      type="button"
-                      onClick={() => setIsCapturingRadiance(!isCapturingRadiance)}
-                      className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
-                        isCapturingRadiance
-                          ? 'radiance-badge text-white border-pink-400'
-                          : 'bg-white/[0.04] text-slate-400 border-white/[0.08] hover:text-pink-300'
-                      }`}
-                      title="Nhấn nếu lần này nổ ra nhờ hiệu ứng Bắt Lấy Ánh Sáng"
-                    >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>{isCapturingRadiance ? '✓ Bắt Lấy Ánh Sáng' : 'Bắt Lấy Ánh Sáng?'}</span>
-                    </button>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {!prevBannerRecord && !isCapturingRadiance && (
+                        <button
+                          type="button"
+                          onClick={() => setIsInitialGuaranteed(!isInitialGuaranteed)}
+                          className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                            isInitialGuaranteed
+                              ? 'bg-indigo-500/25 text-indigo-200 border-indigo-400/50'
+                              : 'bg-white/[0.04] text-slate-400 border-white/[0.08] hover:text-indigo-300'
+                          }`}
+                          title="Chuyển đổi nếu lần nổ đầu tiên này dùng bảo hiểm từ trước"
+                        >
+                          <Shield className="w-3.5 h-3.5" />
+                          <span>{isInitialGuaranteed ? '✓ Bảo Hiểm' : 'Bảo Hiểm?'}</span>
+                        </button>
+                      )}
+
+                      {!effectiveGuaranteed && (
+                        <button
+                          type="button"
+                          onClick={() => setIsCapturingRadiance(!isCapturingRadiance)}
+                          className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                            isCapturingRadiance
+                              ? 'radiance-badge text-white border-pink-400'
+                              : 'bg-white/[0.04] text-slate-400 border-white/[0.08] hover:text-pink-300'
+                          }`}
+                          title="Nhấn nếu lần này nổ ra nhờ hiệu ứng Bắt Lấy Ánh Sáng"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>{isCapturingRadiance ? '✓ Bắt Lấy Ánh Sáng' : 'Bắt Lấy Ánh Sáng?'}</span>
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               )}
 
               {bannerType === 'weapon' && (
-                <div className="p-3 rounded-2xl bg-black/25 border border-white/[0.08] flex items-center gap-2">
-                  <span className="text-xs text-slate-400">Kết quả 5★:</span>
-                  {isSelectedStandard ? (
-                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30 flex items-center gap-1">
-                      <XCircle className="w-3.5 h-3.5" />
-                      <span>Lệch Rate (Vũ khí thường) → Lần sau BẢO HIỂM</span>
-                    </span>
-                  ) : (
-                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>Trúng Rate (Vũ khí giới hạn)</span>
-                    </span>
+                <div className="p-3 rounded-2xl bg-black/25 border border-white/[0.08] flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-400">Kết quả 5★:</span>
+                    {isSelectedStandard ? (
+                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/30 flex items-center gap-1">
+                        <XCircle className="w-3.5 h-3.5" />
+                        <span>Lệch Rate (Vũ khí thường) → Lần sau BẢO HIỂM</span>
+                      </span>
+                    ) : effectiveGuaranteed ? (
+                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 flex items-center gap-1">
+                        <Shield className="w-3.5 h-3.5" />
+                        <span>Bảo Hiểm</span>
+                      </span>
+                    ) : (
+                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Trúng Rate (Vũ khí giới hạn)</span>
+                      </span>
+                    )}
+                  </div>
+
+                  {!isSelectedStandard && !prevBannerRecord && (
+                    <button
+                      type="button"
+                      onClick={() => setIsInitialGuaranteed(!isInitialGuaranteed)}
+                      className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                        isInitialGuaranteed
+                          ? 'bg-indigo-500/25 text-indigo-200 border-indigo-400/50'
+                          : 'bg-white/[0.04] text-slate-400 border-white/[0.08] hover:text-indigo-300'
+                      }`}
+                      title="Chuyển đổi nếu lần nổ đầu tiên này dùng bảo hiểm từ trước"
+                    >
+                      <Shield className="w-3.5 h-3.5" />
+                      <span>{isInitialGuaranteed ? '✓ Bảo Hiểm' : 'Bảo Hiểm?'}</span>
+                    </button>
                   )}
                 </div>
               )}

@@ -10,7 +10,11 @@ import { getCharacterMaterialDetail } from '../data/characterMaterialsData';
 import { getCharacterTalentDetail } from '../data/characterTalentsData';
 import { COMPREHENSIVE_WEAPONS } from '../data/weaponsData';
 import { getTalentDomainInfo } from '../utils/materialIcons';
-import { DEFAULT_BANNER_STATS, INITIAL_WISH_HISTORY } from '../data/wishData';
+import {
+  DEFAULT_BANNER_STATS,
+  INITIAL_WISH_HISTORY,
+  normalizeWishHistoryGuarantees,
+} from '../data/wishData';
 
 interface AppState {
   // Navigation Menu
@@ -1107,7 +1111,10 @@ export const useStore = create<AppState>()(
             ...record,
             id: `wish-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           };
-          const updatedHistory = [newRecord, ...(state.wishHistory || [])];
+          const updatedHistory = normalizeWishHistoryGuarantees([
+            newRecord,
+            ...(state.wishHistory || []),
+          ]);
 
           const banner = record.bannerType;
           const currentStats = state.wishBannerStats?.[banner] || DEFAULT_BANNER_STATS[banner];
@@ -1148,16 +1155,64 @@ export const useStore = create<AppState>()(
         }),
 
       updateWishRecord: (id, updates) =>
-        set((state) => ({
-          wishHistory: (state.wishHistory || []).map((r) =>
-            r.id === id ? { ...r, ...updates } : r
-          ),
-        })),
+        set((state) => {
+          const prevList = state.wishHistory || [];
+          const target = prevList.find((r) => r.id === id);
+          const updatedHistory = normalizeWishHistoryGuarantees(
+            prevList.map((r) => (r.id === id ? { ...r, ...updates } : r))
+          );
+
+          const banner = updates.bannerType || target?.bannerType;
+          if (!banner || banner === 'standard') {
+            return { wishHistory: updatedHistory };
+          }
+
+          const latestOnBanner = updatedHistory.find(
+            (r) => r.bannerType === banner && (r.rarity === 5 || !r.rarity)
+          );
+          const currentStats = state.wishBannerStats?.[banner] || DEFAULT_BANNER_STATS[banner];
+
+          return {
+            wishHistory: updatedHistory,
+            wishBannerStats: {
+              ...(state.wishBannerStats || DEFAULT_BANNER_STATS),
+              [banner]: {
+                ...currentStats,
+                isGuaranteed: latestOnBanner ? !latestOnBanner.isRateUp : currentStats.isGuaranteed,
+              },
+            },
+          };
+        }),
 
       deleteWishRecord: (id) =>
-        set((state) => ({
-          wishHistory: (state.wishHistory || []).filter((r) => r.id !== id),
-        })),
+        set((state) => {
+          const prevList = state.wishHistory || [];
+          const target = prevList.find((r) => r.id === id);
+          const updatedHistory = normalizeWishHistoryGuarantees(
+            prevList.filter((r) => r.id !== id)
+          );
+
+          const banner = target?.bannerType;
+          if (!banner || banner === 'standard') {
+            return { wishHistory: updatedHistory };
+          }
+
+          const latestOnBanner = updatedHistory.find(
+            (r) => r.bannerType === banner && (r.rarity === 5 || !r.rarity)
+          );
+          const currentStats = state.wishBannerStats?.[banner] || DEFAULT_BANNER_STATS[banner];
+
+          return {
+            wishHistory: updatedHistory,
+            wishBannerStats: {
+              ...(state.wishBannerStats || DEFAULT_BANNER_STATS),
+              [banner]: {
+                ...currentStats,
+                isGuaranteed: latestOnBanner ? !latestOnBanner.isRateUp : false,
+              },
+            },
+          };
+        }),
 
       clearWishHistory: (banner) =>
         set((state) => ({
@@ -1218,6 +1273,7 @@ export const useStore = create<AppState>()(
         if (!state.wishHistory) {
           state.wishHistory = INITIAL_WISH_HISTORY;
         }
+        state.wishHistory = normalizeWishHistoryGuarantees(state.wishHistory);
         if (!state.versionScheduleSettings || state.versionScheduleSettings.startingVersion === '5.2') {
           state.versionScheduleSettings = {
             baseDate: '2026-11-04',

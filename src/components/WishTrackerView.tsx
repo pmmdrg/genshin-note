@@ -928,7 +928,7 @@ export const WishTrackerView: React.FC = () => {
                         <Sparkles className="w-3 h-3 animate-spin-slow shrink-0" />
                         <span className="truncate">Bắt Sáng</span>
                       </span>
-                    ) : item.isGuaranteed ? (
+                    ) : item.isRateUp && item.isGuaranteed ? (
                       <span className="text-[10px] font-semibold px-2 py-0.5 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 flex items-center justify-center gap-1 w-full">
                         <Shield className="w-3 h-3 shrink-0" />
                         <span className="truncate">Bảo Hiểm</span>

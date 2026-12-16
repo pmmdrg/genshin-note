@@ -898,9 +898,71 @@ export interface WishSummary {
   luckLabel: string;
 }
 
+/**
+ * Tìm bản ghi 5★ liền trước theo đúng chiều thời gian trên cùng banner.
+ * Lưu ý: `wishHistory` lưu theo thứ tự MỚI NHẤT -> CŨ NHẤT (index 0 là mới nhất).
+ * - Khi chỉnh sửa (`targetId`): chỉ tìm các bản ghi cũ hơn ở phía sau (`index > targetIndex`).
+ * - Khi thêm mới: tìm bản ghi 5★ mới nhất hiện tại trên cùng banner.
+ */
+export function getPrecedingBannerWish(
+  records: WishRecord[],
+  bannerType: WishBannerType,
+  targetId?: string
+): WishRecord | undefined {
+  const is5StarMatch = (r: WishRecord) =>
+    r.bannerType === bannerType && (r.rarity === 5 || !r.rarity);
+
+  if (targetId) {
+    const targetIndex = records.findIndex((r) => r.id === targetId);
+    if (targetIndex === -1) return undefined;
+    return records.slice(targetIndex + 1).find(is5StarMatch);
+  }
+
+  return records.find(is5StarMatch);
+}
+
+/**
+ * Chuẩn hóa cờ `isGuaranteed` theo đúng trình tự thời gian (cũ -> mới) cho từng banner.
+ * - Bản ghi cũ nhất của mỗi banner giữ trạng thái bảo hiểm vốn có (nếu trúng rate và không bắt sáng).
+ * - Mọi bản ghi tiếp theo xác định trực tiếp từ kết quả lần nổ 5★ ngay trước nó (`!prev.isRateUp`).
+ */
+export function normalizeWishHistoryGuarantees(records: WishRecord[]): WishRecord[] {
+  if (!records || records.length === 0) return records;
+
+  const hasSeenByBanner: Partial<Record<WishBannerType, boolean>> = {};
+  const wasPrevLossByBanner: Partial<Record<WishBannerType, boolean>> = {};
+  const result = new Array<WishRecord>(records.length);
+
+  for (let i = records.length - 1; i >= 0; i--) {
+    const r = records[i];
+    const banner = r.bannerType;
+
+    if (banner === 'standard' || (r.rarity && r.rarity !== 5)) {
+      result[i] = r.isGuaranteed ? { ...r, isGuaranteed: false } : r;
+      continue;
+    }
+
+    const canBeGuaranteed = r.isRateUp && !r.isCapturingRadiance;
+    let nextGuaranteed = false;
+
+    if (!hasSeenByBanner[banner]) {
+      nextGuaranteed = canBeGuaranteed ? Boolean(r.isGuaranteed) : false;
+      hasSeenByBanner[banner] = true;
+    } else {
+      nextGuaranteed = canBeGuaranteed ? Boolean(wasPrevLossByBanner[banner]) : false;
+    }
+
+    wasPrevLossByBanner[banner] = !r.isRateUp;
+    result[i] = r.isGuaranteed === nextGuaranteed ? r : { ...r, isGuaranteed: nextGuaranteed };
+  }
+
+  return result;
+}
+
 export function calculateWishSummary(records: WishRecord[], bannerType?: WishBannerType): WishSummary {
+  const normalized = normalizeWishHistoryGuarantees(records);
   // Chỉ tính các bản ghi 5★ (rarity 5 hoặc mặc định nếu chưa gán)
-  const filtered = (bannerType ? records.filter((r) => r.bannerType === bannerType) : records).filter(
+  const filtered = (bannerType ? normalized.filter((r) => r.bannerType === bannerType) : normalized).filter(
     (r) => r.rarity === 5 || !r.rarity
   );
   const total5Star = filtered.length;
@@ -933,12 +995,7 @@ export function calculateWishSummary(records: WishRecord[], bannerType?: WishBan
   let weaponCount = 0;
   let totalPity = 0;
 
-  // Lịch sử trong state lưu theo thứ tự mới nhất ở đầu (index 0).
-  // Đảo ngược lại theo thứ tự thời gian (cũ -> mới) để suy luận bảo hiểm chính xác nếu chưa lưu cờ.
-  const chronological = filtered.slice().reverse();
-  let wasPreviousLoss = false;
-
-  for (const r of chronological) {
+  for (const r of filtered) {
     totalPity += r.pity;
     if (r.itemType === 'character') {
       characterCount++;
@@ -946,27 +1003,20 @@ export function calculateWishSummary(records: WishRecord[], bannerType?: WishBan
       weaponCount++;
     }
 
-    // Một lần quay có bảo hiểm nếu được đánh dấu cụ thể HOẶC lần nổ trước đó trên banner bị lệch
-    const isGuaranteedPull = typeof r.isGuaranteed === 'boolean' ? r.isGuaranteed : wasPreviousLoss;
-
     if (r.isCapturingRadiance) {
       // Kích hoạt Bắt Lấy Ánh Sáng: tính là thắng 50/50
       capturingRadianceCount++;
       rateUpCount++;
-      wasPreviousLoss = false;
     } else if (!r.isRateUp) {
       // Lệch rate 50/50
       lost5050Count++;
-      wasPreviousLoss = true;
-    } else if (isGuaranteedPull) {
+    } else if (r.isGuaranteed) {
       // Trúng rate nhờ BẢO HIỂM: KHÔNG tính vào tỷ lệ trúng/lệch 50/50
       guaranteedCount++;
-      wasPreviousLoss = false;
     } else {
       // Trúng rate thực sự không nhờ bảo hiểm (thắng 50/50 tự nhiên)
       naturalWinCount++;
       rateUpCount++;
-      wasPreviousLoss = false;
     }
   }
 
