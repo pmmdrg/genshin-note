@@ -140,7 +140,7 @@ export function buildDayColumns(now: Date = new Date()): {
 /**
  * Clean & Accurate Timeline Items:
  * - Phase 1 & Phase 2 for each version
- * - Ảo Cảnh: opens exactly 5 days after version update
+ * - Ảo Cảnh Hiểm Ác: opens exactly 7 days after version update (next Wednesday)
  * - Spiral Abyss (La Hoàn): resets on the 16th of each month
  * - Imaginarium Theater (Nhà Hát): resets on the 1st of each month
  */
@@ -200,16 +200,16 @@ export function buildTimelineItems(now: Date = new Date()): TimelineBarItem[] {
       isCurrent: isP2Active,
     });
 
-    // 3. Ảo Cảnh: starts 5 days after version update (vStart + 5 days) until end of version (vEnd)
-    const aoCanhStart = new Date(vStart.getFullYear(), vStart.getMonth(), vStart.getDate() + 5, 4, 0, 0);
+    // 3. Ảo Cảnh Hiểm Ác: starts 7 days after version update (next Wednesday) until end of version (vEnd)
+    const aoCanhStart = new Date(vStart.getFullYear(), vStart.getMonth(), vStart.getDate() + 7, 10, 0, 0);
     const isAoCanhActive = now >= aoCanhStart && now <= vEnd;
 
     items.push({
       id: `aocanh-${v.num}`,
       category: 'ao_canh',
-      categoryLabel: 'Ảo Cảnh',
-      title: `Ảo Cảnh (${v.num})`,
-      subtitle: 'Mở sau cập nhật bản mới 5 ngày',
+      categoryLabel: 'Ảo Cảnh Hiểm Ác',
+      title: `Ảo Cảnh Hiểm Ác (${v.num})`,
+      subtitle: 'Thứ Tư tuần kế tiếp (7 ngày sau cập nhật)',
       startDate: aoCanhStart,
       endDate: vEnd,
       colorGradient: 'from-teal-600/90 via-cyan-600/90 to-blue-700/90',

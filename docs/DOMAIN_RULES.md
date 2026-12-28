@@ -14,7 +14,7 @@ Tài liệu này tổng hợp toàn bộ các quy tắc nghiệp vụ, công th�
   - Các thanh sự kiện (Gantt bars): Có nền gradient theo danh mục, tên rõ ràng, huy hiệu đếm ngược còn lại (`8d 7h`). Nhấp vào thanh để xem chi tiết ngày giờ.
 - **Quy tắc nội dung (Tối giản & Chính xác 100%)**:
   - **Không hiển thị chi tiết tên banner** (do không có thông tin chính thức của các banner tương lai/quá khứ). Chỉ hiển thị **Phase 1** và **Phase 2** của từng phiên bản.
-  - **Ảo Cảnh**: Mở vào đúng **5 ngày sau khi cập nhật phiên bản mới** (Thứ Tư + 5 ngày ➔ Thứ Hai).
+  - **Ảo Cảnh Hiểm Ác**: Mở vào đúng **7 ngày sau khi cập nhật phiên bản mới** (Thứ Tư + 7 ngày ➔ Thứ Tư tuần kế tiếp).
   - **La Hoàn Thâm Cảnh (Spiral Abyss)**: Reset định kỳ vào **ngày 16 hàng tháng**.
   - **Nhà Hát Giả Tưởng (Imaginarium Theater)**: Reset định kỳ vào **ngày 01 hàng tháng**.
 - **Phạm vi hiển thị (11 phiên bản: Trước & Sau mốc hôm nay 5 phiên bản)**:

@@ -35,7 +35,7 @@ const TRACK_CONFIG: {
   },
   {
     category: 'ao_canh',
-    label: 'Ảo Cảnh (Mở 5 ngày sau cập nhật)',
+    label: 'Ảo Cảnh Hiểm Ác (Mở 7 ngày sau cập nhật)',
     filterGroup: 'ao_canh',
   },
   {
